@@ -9,6 +9,7 @@ typedef enum {
     TOKEN_MINUS,
     TOKEN_STAR,
     TOKEN_SLASH,
+    TOKEN_MOD,
     TOKEN_EOF
 } TokenType;
 
@@ -58,6 +59,7 @@ Token *tokenize(const char *src) {
                 case '-': tok = create_token(TOKEN_MINUS, 0); break;
                 case '*': tok = create_token(TOKEN_STAR, 0); break;
                 case '/': tok = create_token(TOKEN_SLASH, 0); break;
+                case '%': tok = create_token(TOKEN_MOD, 0); break;
                 default:
                     printf("Unknown character: '%c'\n", src[i]);
                     i++;
@@ -85,7 +87,7 @@ Token *tokenize(const char *src) {
 }
 
 void print_tokens(Token *head) {
-    const char *names[] = {"NUMBER", "PLUS", "MINUS", "STAR", "SLASH", "EOF"};
+    const char *names[] = {"NUMBER", "PLUS", "MINUS", "STAR", "SLASH", "MOD", "EOF"};
     Token *curr = head;
     while (curr != NULL) {
         if (curr->type == TOKEN_NUMBER) {
@@ -107,7 +109,7 @@ void free_tokens(Token *head) {
 }
 
 int main(void) {
-    const char *input = "12 + 4 * 5 - 3";
+    const char *input = "12 + 4 * 5 % 3";
     printf("Input: %s\n", input);
 
     Token *tokens = tokenize(input);
