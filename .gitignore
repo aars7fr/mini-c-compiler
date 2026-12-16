@@ -1,0 +1,4 @@
+*.out
+lexer
+compiler
+.DS_Store
