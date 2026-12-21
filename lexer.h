@@ -3,6 +3,9 @@
 
 typedef enum {
     TOKEN_NUMBER,
+    TOKEN_IDENT,
+    TOKEN_ASSIGN,
+    TOKEN_SEMI,
     TOKEN_PLUS,
     TOKEN_MINUS,
     TOKEN_STAR,
@@ -16,6 +19,7 @@ typedef enum {
 typedef struct Token {
     TokenType type;
     int value;
+    char name[32];      // Used if TOKEN_IDENT
     struct Token *next;
 } Token;
 

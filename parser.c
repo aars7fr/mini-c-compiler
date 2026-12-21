@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "parser.h"
 
 static Token *current_token;
@@ -16,6 +17,21 @@ static ASTNode *new_number_node(int value) {
     }
     node->type = AST_NUMBER;
     node->value = value;
+    node->name[0] = '\0';
+    node->left = NULL;
+    node->right = NULL;
+    return node;
+}
+
+static ASTNode *new_var_node(const char *name) {
+    ASTNode *node = (ASTNode *)malloc(sizeof(ASTNode));
+    if (!node) {
+        fprintf(stderr, "Memory allocation failed\n");
+        exit(1);
+    }
+    node->type = AST_VAR;
+    strncpy(node->name, name, sizeof(node->name) - 1);
+    node->name[sizeof(node->name) - 1] = '\0';
     node->left = NULL;
     node->right = NULL;
     return node;
@@ -29,6 +45,7 @@ static ASTNode *new_binop_node(TokenType op, ASTNode *left, ASTNode *right) {
     }
     node->type = AST_BINOP;
     node->op = op;
+    node->name[0] = '\0';
     node->left = left;
     node->right = right;
     return node;
@@ -40,12 +57,18 @@ static void advance(void) {
     }
 }
 
-// Highest precedence: numbers and ( expression )
+// Highest precedence: numbers, variables, and ( expression )
 static ASTNode *parse_factor(void) {
     if (current_token->type == TOKEN_NUMBER) {
         int val = current_token->value;
         advance();
         return new_number_node(val);
+    }
+
+    if (current_token->type == TOKEN_IDENT) {
+        ASTNode *node = new_var_node(current_token->name);
+        advance();
+        return node;
     }
 
     if (current_token->type == TOKEN_LPAREN) {
@@ -94,24 +117,22 @@ static ASTNode *parse_expr(void) {
     return left;
 }
 
-ASTNode *parse(Token *tokens) {
-    current_token = tokens;
-    ASTNode *root = parse_expr();
-    if (current_token->type != TOKEN_EOF) {
-        fprintf(stderr, "Syntax error: unexpected trailing tokens\n");
-        exit(1);
-    }
-    return root;
-}
-
-// Post-order traversal to evaluate the AST
-int eval_ast(ASTNode *node) {
+int eval_ast(ASTNode *node, TrieNode *symbols) {
     if (node->type == AST_NUMBER) {
         return node->value;
     }
 
-    int left_val = eval_ast(node->left);
-    int right_val = eval_ast(node->right);
+    if (node->type == AST_VAR) {
+        int val = 0;
+        if (!trie_lookup(symbols, node->name, &val)) {
+            fprintf(stderr, "Runtime error: undefined variable '%s'\n", node->name);
+            exit(1);
+        }
+        return val;
+    }
+
+    int left_val = eval_ast(node->left, symbols);
+    int right_val = eval_ast(node->right, symbols);
 
     switch (node->op) {
         case TOKEN_PLUS:  return left_val + right_val;
@@ -140,6 +161,8 @@ void print_ast(ASTNode *node, int depth) {
 
     if (node->type == AST_NUMBER) {
         printf("%d\n", node->value);
+    } else if (node->type == AST_VAR) {
+        printf("%s\n", node->name);
     } else {
         char sym = '?';
         if (node->op == TOKEN_PLUS) sym = '+';
@@ -158,4 +181,44 @@ void free_ast(ASTNode *node) {
     free_ast(node->left);
     free_ast(node->right);
     free(node);
+}
+
+void run_program(Token *tokens, TrieNode *symbols) {
+    current_token = tokens;
+
+    while (current_token->type != TOKEN_EOF) {
+        if (current_token->type == TOKEN_IDENT &&
+            current_token->next != NULL &&
+            current_token->next->type == TOKEN_ASSIGN) {
+            char var_name[32];
+            strncpy(var_name, current_token->name, sizeof(var_name) - 1);
+            var_name[sizeof(var_name) - 1] = '\0';
+
+            advance(); // consume identifier
+            advance(); // consume '='
+
+            ASTNode *expr = parse_expr();
+            if (current_token->type != TOKEN_SEMI) {
+                fprintf(stderr, "Syntax error: expected ';' after assignment\n");
+                exit(1);
+            }
+            advance(); // consume ';'
+
+            int result = eval_ast(expr, symbols);
+            trie_insert(symbols, var_name, result);
+            printf("%s = %d\n", var_name, result);
+            free_ast(expr);
+        } else {
+            ASTNode *expr = parse_expr();
+            if (current_token->type != TOKEN_SEMI) {
+                fprintf(stderr, "Syntax error: expected ';' after expression\n");
+                exit(1);
+            }
+            advance(); // consume ';'
+
+            int result = eval_ast(expr, symbols);
+            printf("=> %d\n", result);
+            free_ast(expr);
+        }
+    }
 }

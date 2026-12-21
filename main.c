@@ -1,21 +1,23 @@
 #include <stdio.h>
 #include "lexer.h"
 #include "parser.h"
+#include "trie.h"
 
 int main(void) {
-    const char *input = "12 + 4 * (5 - 3)";
-    printf("Expression: %s\n\n", input);
+    const char *program =
+        "x = 12;\n"
+        "y = 4;\n"
+        "result = x + y * (5 - 3);\n"
+        "result % 7;\n";
 
-    Token *tokens = tokenize(input);
-    ASTNode *tree = parse(tokens);
+    printf("Program:\n%s\nOutput:\n", program);
 
-    printf("Abstract Syntax Tree:\n");
-    print_ast(tree, 0);
+    Token *tokens = tokenize(program);
+    TrieNode *symbols = trie_create_node();
 
-    int result = eval_ast(tree);
-    printf("\nEvaluated Result: %d\n", result);
+    run_program(tokens, symbols);
 
-    free_ast(tree);
+    trie_free(symbols);
     free_tokens(tokens);
     return 0;
 }

@@ -1,9 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <string.h>
 #include "lexer.h"
 
-static Token *create_token(TokenType type, int value) {
+static Token *create_token(TokenType type, int value, const char *name) {
     Token *tok = (Token *)malloc(sizeof(Token));
     if (!tok) {
         fprintf(stderr, "Memory allocation failed\n");
@@ -11,6 +12,12 @@ static Token *create_token(TokenType type, int value) {
     }
     tok->type = type;
     tok->value = value;
+    if (name != NULL) {
+        strncpy(tok->name, name, sizeof(tok->name) - 1);
+        tok->name[sizeof(tok->name) - 1] = '\0';
+    } else {
+        tok->name[0] = '\0';
+    }
     tok->next = NULL;
     return tok;
 }
@@ -34,16 +41,26 @@ Token *tokenize(const char *src) {
                 num = num * 10 + (src[i] - '0');
                 i++;
             }
-            tok = create_token(TOKEN_NUMBER, num);
+            tok = create_token(TOKEN_NUMBER, num, NULL);
+        } else if (islower((unsigned char)src[i])) {
+            char buf[32];
+            int len = 0;
+            while (islower((unsigned char)src[i]) && len < 31) {
+                buf[len++] = src[i++];
+            }
+            buf[len] = '\0';
+            tok = create_token(TOKEN_IDENT, 0, buf);
         } else {
             switch (src[i]) {
-                case '+': tok = create_token(TOKEN_PLUS, 0); break;
-                case '-': tok = create_token(TOKEN_MINUS, 0); break;
-                case '*': tok = create_token(TOKEN_STAR, 0); break;
-                case '/': tok = create_token(TOKEN_SLASH, 0); break;
-                case '%': tok = create_token(TOKEN_MOD, 0); break;
-                case '(': tok = create_token(TOKEN_LPAREN, 0); break;
-                case ')': tok = create_token(TOKEN_RPAREN, 0); break;
+                case '=': tok = create_token(TOKEN_ASSIGN, 0, NULL); break;
+                case ';': tok = create_token(TOKEN_SEMI, 0, NULL); break;
+                case '+': tok = create_token(TOKEN_PLUS, 0, NULL); break;
+                case '-': tok = create_token(TOKEN_MINUS, 0, NULL); break;
+                case '*': tok = create_token(TOKEN_STAR, 0, NULL); break;
+                case '/': tok = create_token(TOKEN_SLASH, 0, NULL); break;
+                case '%': tok = create_token(TOKEN_MOD, 0, NULL); break;
+                case '(': tok = create_token(TOKEN_LPAREN, 0, NULL); break;
+                case ')': tok = create_token(TOKEN_RPAREN, 0, NULL); break;
                 default:
                     fprintf(stderr, "Unknown character: '%c'\n", src[i]);
                     exit(1);
@@ -59,7 +76,7 @@ Token *tokenize(const char *src) {
         }
     }
 
-    Token *eof = create_token(TOKEN_EOF, 0);
+    Token *eof = create_token(TOKEN_EOF, 0, NULL);
     if (head == NULL) {
         head = eof;
     } else {
