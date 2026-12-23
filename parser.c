@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "parser.h"
+#include "codegen.h"
 
 static Token *current_token;
 
@@ -204,9 +205,13 @@ void run_program(Token *tokens, TrieNode *symbols) {
             }
             advance(); // consume ';'
 
+            printf("Bytecode:\n");
+            generate_code(expr);
+            printf("  STORE %s\n", var_name);
+
             int result = eval_ast(expr, symbols);
             trie_insert(symbols, var_name, result);
-            printf("%s = %d\n", var_name, result);
+            printf("=> %s = %d\n\n", var_name, result);
             free_ast(expr);
         } else {
             ASTNode *expr = parse_expr();
@@ -216,8 +221,11 @@ void run_program(Token *tokens, TrieNode *symbols) {
             }
             advance(); // consume ';'
 
+            printf("Bytecode:\n");
+            generate_code(expr);
+
             int result = eval_ast(expr, symbols);
-            printf("=> %d\n", result);
+            printf("=> %d\n\n", result);
             free_ast(expr);
         }
     }
